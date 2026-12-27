@@ -37,7 +37,7 @@ const KEEP = [-1, -1, -1];
 export class Person {
   constructor(fig, tint, o = {}) { Object.assign(this, { fig, tint, x: 0, y: 0, z: 0, h: 0, v: 0, ph: Math.random(), clip: 'idle', f: [0, 0, 0], ins: 0, hide: 0, big: .955 + Math.random() * .085, low: KEEP, scarf: 0, ...o }); }
   pose(dt) {
-    const j = this.fig.j, w = this.v < .2 ? (this.hold ? (this.call && j.clips.talk ? 'talk' : 'hold') : 'idle') : this.v < 2.3 ? 'walk' : 'run'; if (w !== this.clip) { this.from = this.f[2] < .5 ? this.f[0] : this.f[1]; this.mixT = 0; this.clip = w; if (w === 'walk' && this.was !== 'run') this.ph = 0; this.was = w; }
+    const j = this.fig.j, w = this.v < .2 ? (this.hold ? (this.call && j.clips.talk ? 'talk' : 'hold') : 'idle') : this.v < 2.1 ? 'walk' : 'run'; if (w !== this.clip) { this.from = this.f[2] < .5 ? this.f[0] : this.f[1]; this.mixT = 0; this.clip = w; if (w === 'walk' && this.was !== 'run') this.ph = 0; this.was = w; }
     const [s, n] = j.clips[w], go = w === 'walk' || w === 'run', T = go ? j[w + 'T'] / Math.max(.45, this.v / j[w] / this.big) : j[w + 'T']; this.ph = (this.ph + dt / T) % 1; const x = this.ph * n, a = Math.floor(x), f = this.f; if (this.mixT < 1) { this.mixT += dt / (go ? .24 : .55); f[0] = this.from; f[1] = s + (Math.round(x) % n); { const m = Math.min(1, this.mixT); f[2] = m * m * (3 - 2 * m); } } else { f[0] = s + a % n; f[1] = s + (a + 1) % n; f[2] = x - a; }
   }
 }
