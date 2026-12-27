@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { buffer } from './load.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { attribute } from 'three/tsl';
 import { pts, rng } from './build.js';
@@ -14,7 +15,7 @@ function kit(parts) {
 }
 const conv = (m, inst) => { if (m.name === 'kit') { const n = new THREE.MeshStandardNodeMaterial(); n.name = 'kit'; n.colorNode = attribute('kitC', 'vec3'); n.roughnessNode = attribute('kitS', 'vec2').x; n.metalnessNode = attribute('kitS', 'vec2').y; return n; } const n = new THREE[m.name === 'paint' ? 'MeshPhysicalNodeMaterial' : 'MeshStandardNodeMaterial']({ color: m.color, roughness: m.roughness, metalness: m.metalness, emissive: m.emissive }); n.name = m.name; if (m.name === 'paint') { n.clearcoat = 1; n.clearcoatRoughness = .03; n.metalness = .25; n.roughness = .34; if (inst) n.color.set(1, 1, 1); } if (m.name === 'glass') { n.roughness = .03; n.envMapIntensity = 1.4; } n.emissiveIntensity = m.name === 'lampwhite' ? 5 : m.name === 'lampred' ? 1.5 : 1; return n; };
 export async function loadCars() {
-  const o = {}; await Promise.all(['suv', 'sedan'].flatMap((n) => ['', '_m', '_l'].map(async (s) => { const g = await L.loadAsync(`./models/${n}${s}.glb`), r = { body: [], wheel: [], u: null }; g.scene.updateMatrixWorld(true); g.scene.traverse((m) => { if (m.userData.R) r.u = m.userData; if (!m.isMesh) return; let p = m; while (p && !/^(body|wheel)/.test(p.name)) p = p.parent; const k = p.name.startsWith('body') ? 'body' : 'wheel'; r[k].push({ g: m.geometry.clone().applyMatrix4(m.matrixWorld), m: m.material }); }); r.body = kit(r.body); r.wheel = kit(r.wheel); o[n + s] = r; })));
+  const o = {}; await Promise.all(['suv', 'sedan'].flatMap((n) => ['', '_m', '_l'].map(async (s) => { const g = await L.parseAsync(await buffer(`./models/${n}${s}.glb`), ''), r = { body: [], wheel: [], u: null }; g.scene.updateMatrixWorld(true); g.scene.traverse((m) => { if (m.userData.R) r.u = m.userData; if (!m.isMesh) return; let p = m; while (p && !/^(body|wheel)/.test(p.name)) p = p.parent; const k = p.name.startsWith('body') ? 'body' : 'wheel'; r[k].push({ g: m.geometry.clone().applyMatrix4(m.matrixWorld), m: m.material }); }); r.body = kit(r.body); r.wheel = kit(r.wheel); o[n + s] = r; })));
   return o;
 }
 export function heroCar(lib) {

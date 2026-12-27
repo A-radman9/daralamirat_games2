@@ -1,3 +1,5 @@
+import { ground } from './load.js';
+import { picture } from './pictures.js';
 import * as THREE from 'three/webgpu';
 import { Fn, vec2, vec3, float, mix, smoothstep, pow, exp, dot, max, min, abs, normalize, positionWorld, cameraPosition, normalLocal, fog, texture, uv, attribute, vertexColor, hash, floor, fract, step, select, sin, transformNormalToView, normalWorld, mx_noise_float, clamp, uniform, length, positionLocal, saturate } from 'three/tsl';
 const az = (260 * Math.PI) / 180, el = (12 * Math.PI) / 180;
@@ -34,8 +36,7 @@ export const hazeNode = () => {
   const k = mix(0.00085, 0.0013, pow(mu, 4)), hf = mix(1, 0.62, smoothstep(0, 40, positionWorld.y));
   return fog(col, max(float(1).sub(exp(D.sub(6).max(0).mul(k).mul(hf).negate())).mul(0.97), smoothstep(520, 1200, D).mul(smoothstep(60, 25, positionWorld.y))));
 };
-const T = new THREE.TextureLoader();
-const tex = (n, s) => { const t = T.load(`./tex/${n}.jpg`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (s) t.colorSpace = THREE.SRGBColorSpace; return t; };
+const tex = (n, s) => { const t = picture(ground(n)); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (s) t.colorSpace = THREE.SRGBColorSpace; return t; };
 // Tileable gradient-like noise baked once: far cheaper than evaluating Perlin per pixel.
 const noiseTex = (() => { const N = 512, C = 32, d = new Uint8Array(N * N * 4); let s = 9; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647; for (let ch = 0; ch < 4; ch++) { const a = Array.from({ length: C * C }, () => rnd() * 6.2832), g = (i, j, x, y) => { const t = a[((j + C) % C) * C + ((i + C) % C)]; return Math.cos(t) * x + Math.sin(t) * y; }, f = (t) => t * t * t * (t * (t * 6 - 15) + 10); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const u = x * C / N, v = y * C / N, i = Math.floor(u), j = Math.floor(v), p = u - i, q = v - j, A = f(p), B = f(q), n = (g(i, j, p, q) * (1 - A) + g(i + 1, j, p - 1, q) * A) * (1 - B) + (g(i, j + 1, p, q - 1) * (1 - A) + g(i + 1, j + 1, p - 1, q - 1) * A) * B; d[(y * N + x) * 4 + ch] = Math.max(0, Math.min(255, (n * .7 + .5) * 255)); } } const t = new THREE.DataTexture(d, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t; })();
 export const n2 = (p, z = 0) => texture(noiseTex, p.div(32).add(vec2(z * .137, z * .291))).element(z % 4).sub(.5).mul(1.6);
@@ -43,7 +44,7 @@ const Std = (o) => new THREE.MeshStandardNodeMaterial(o);
 const wxz = positionWorld.xz;
 const nz = (s, z = 0) => n2(wxz.mul(s), z);
 export function materials() {
-  const M = {}, pbr = (n, scale, ns, o = {}) => { const m = Std(o), a = [tex(n + '_diff', 1), tex(n + '_nor'), tex(n + '_rough')]; for (const t of a) t.repeat.set(scale, scale); m.normalMap = a[1]; m.normalScale.set(ns, ns); m.userData = a; return m; };
+  const M = {}, pbr = (n, scale, ns, o = {}) => { const m = Std(o), a = [tex(n + '_diff', 1), tex(n + '_nor'), ...(/^(as|co.*rs)/.test(n) ? [tex(n + '_rough')] : [])]; for (const t of a) t.repeat.set(scale, scale); m.normalMap = a[1]; m.normalScale.set(ns, ns); m.userData = a; return m; };
   { const m = (M.asphalt = pbr('asphalt_02', 0.26, 0.55)), [d, , r] = m.userData, a = texture(d, uv().mul(0.26)).r, b = texture(d, uv().mul(0.071)).r;
     const wear = nz(0.045).mul(0.5).add(nz(0.4, 4).mul(0.22)); const crack = smoothstep(0.022, 0.0, abs(nz(0.16, 9).add(nz(1.1, 2).mul(0.13)))).mul(smoothstep(0.1, 0.5, nz(0.03, 5)));
     m.colorNode = mix(vec3(0.075, 0.077, 0.082), vec3(0.21, 0.207, 0.203), a.mul(0.6).add(b.mul(0.5)).add(wear.mul(0.45)).clamp(0, 1)).mul(float(1).sub(crack.mul(0.3))).mul(vertexColor());

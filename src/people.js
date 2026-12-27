@@ -1,15 +1,20 @@
 import * as THREE from 'three/webgpu';
 import { Fn, attribute, texture, textureLoad, vec2, vec3, vec4, float, int, ivec2, vertexIndex, mix, dot, clamp, sin, cos, abs, select, normalize, varying, transformNormalToView, positionPrevious, positionWorld, uniform } from 'three/tsl';
 import { rng } from './build.js';
+import { json, unzip } from './load.js';
+import { loadTexture } from './pictures.js';
 /* Every walker is one instance of a baked figure: the vertex shader reads the pose of two frames from a texture and blends them.
    The figures and their motion come from the Microsoft Rocketbox library (MIT), baked by tools/people.py. */
 const W = 512;
 export const stale = uniform(0); // 1 in the frames that reuse the previous shadow picture
 export class Figure {
   static async load(name, light) {
-    const [j, buf, map] = await Promise.all([fetch(`./people/${name}${light ? '_l' : ''}.json?v=3`).then((r) => r.json()), fetch(`./people/${name}${light ? '_l' : ''}.bin?v=3`).then((r) => r.arrayBuffer()), new Promise((r, e) => new THREE.TextureLoader().load(`./people/${name}${light ? '_l' : ''}.webp?v=3`, r, undefined, e))]);
-    const f = new Figure(); f.j = j; const { nv, ni, frames, lo, hi } = j, o = Math.ceil(ni * 2 / 4) * 4, idx = new Uint16Array(buf, 0, ni), uvk = new Float32Array(buf, o, nv * 3), q = new Uint16Array(buf, o + nv * 12, nv * frames * 4), rows = Math.ceil(nv / W), H = rows * frames, P = new Uint16Array(W * H * 4), N = new Uint8Array(W * H * 4), half = THREE.DataUtils.toHalfFloat, lut = [0, 1, 2].map((a) => { const t = new Uint16Array(65536); for (let i = 0; i < 65536; i++) t[i] = half(lo[a] + (hi[a] - lo[a]) * i / 65535); return t; });
-    for (let t = 0; t < frames; t++) for (let v = 0; v < nv; v++) { const s = (t * nv + v) * 4, d = (t * rows * W + v) * 4; P[d] = lut[0][q[s]]; P[d + 1] = lut[1][q[s + 1]]; P[d + 2] = lut[2][q[s + 2]]; const a = q[s + 3]; let x = (a >> 8) / 127.5 - 1, z = (a & 255) / 127.5 - 1, y = 1 - Math.abs(x) - Math.abs(z); if (y < 0) { const X = x; x = (1 - Math.abs(z)) * (X >= 0 ? 1 : -1); z = (1 - Math.abs(X)) * (z >= 0 ? 1 : -1); } const l = 127.5 / Math.hypot(x, y, z); N[d] = x * l + 127.5; N[d + 1] = y * l + 127.5; N[d + 2] = z * l + 127.5; }
+    const u = `./people/${name}${light ? '_l' : ''}`, [j, buf, map] = await Promise.all([json(u + '.json'), unzip(u + '.bin'), loadTexture(u + '.webp')]);
+    const f = new Figure(); f.j = j; const { nv, ni, frames, lo, hi } = j, o = Math.ceil(ni * 2 / 4) * 4, idx = new Uint16Array(buf, 0, ni), uvk = new Float32Array(buf, o, nv * 3), rows = Math.ceil(nv / W), H = rows * frames, P = new Uint16Array(W * H * 4), N = new Uint8Array(W * H * 4), S = nv * frames, q = new Uint8Array(buf, o + nv * 12), A = 6 * S, B = 7 * S;
+    // packed by tools/pack.py: every value is the step from the frame before, low bytes first, then high bytes, then the two bytes of the normal
+    for (let a = 0; a < 3; a++) { const t = new Uint16Array(8192); for (let i = 0; i < 8192; i++) t[i] = THREE.DataUtils.toHalfFloat(lo[a] + (hi[a] - lo[a]) * i * 8 / 65535); for (let v = 0, i = a * S; v < nv; v++) for (let k = 0, p = 0, d = v * 4 + a; k < frames; k++, i++, d += rows * W * 4) { const z = q[i] | q[i + 3 * S] << 8; p += (z >> 1) ^ -(z & 1); P[d] = t[p]; } }
+    const M3 = new Uint32Array(65536), unit = (a) => { let x = (a >> 8) / 127.5 - 1, z = (a & 255) / 127.5 - 1, y = 1 - Math.abs(x) - Math.abs(z); if (y < 0) { const X = x; x = (1 - Math.abs(z)) * (X >= 0 ? 1 : -1); z = (1 - Math.abs(X)) * (z >= 0 ? 1 : -1); } const l = 127.5 / Math.hypot(x, y, z); return (M3[a] = 1 << 24 | (x * l + 127.5) << 16 | (y * l + 127.5) << 8 | (z * l + 127.5)); };
+    for (let v = 0, i = 0; v < nv; v++) for (let k = 0, a = 0, b = 0, d = v * 4; k < frames; k++, i++, d += rows * W * 4) { a = (a + q[A + i]) & 255; b = (b + q[B + i]) & 255; const c = a << 8 | b, m = M3[c] || unit(c); N[d] = m >> 16; N[d + 1] = m >> 8; N[d + 2] = m; }
     const tex = (a, type) => { const t = new THREE.DataTexture(a, W, H, THREE.RGBAFormat, type); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; }; f.pos = tex(P, THREE.HalfFloatType); f.nor = tex(N, THREE.UnsignedByteType); f.rows = rows; map.colorSpace = THREE.SRGBColorSpace; map.flipY = true; map.needsUpdate = true; map.anisotropy = 8; f.map = map; f.idx = idx; f.uvk = uvk; return f;
   }
   mesh(scene, cap) {

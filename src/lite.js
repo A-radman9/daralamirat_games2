@@ -31,8 +31,8 @@ export function smallShadows(scene) {
 export function halveTextures(scene) {
   const seen = new Set(), done = new Map(); const walk = (v, d) => {
     if (!v || typeof v !== 'object' || seen.has(v) || d > 14) return; seen.add(v);
-    if (v.isTexture) { const i = v.image; if (!i || v.isDataTexture || v.isRenderTargetTexture || !(i.width * i.height > 1.2e6) || !(i instanceof HTMLCanvasElement || i instanceof HTMLImageElement || i instanceof ImageBitmap)) return;
-      let c = done.get(i); if (!c) { c = document.createElement('canvas'); c.width = i.width >> 1; c.height = i.height >> 1; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(i, 0, 0, c.width, c.height); done.set(i, c); } v.image = c; v.needsUpdate = true; return; }
+    if (v.isTexture) { const i = v.image; if (!i || v.userData.sized || v.isDataTexture || v.isRenderTargetTexture || !(i.width * i.height > 1.2e6) || !(i instanceof HTMLCanvasElement || i instanceof HTMLImageElement || i instanceof ImageBitmap)) return;
+      let c = done.get(i); if (!c) { c = document.createElement('canvas'); c.width = i.width >> 1; c.height = i.height >> 1; const x = c.getContext('2d', { willReadFrequently: true }); x.imageSmoothingQuality = 'low' /* exactly half: plain averaging of 2 x 2 */; x.drawImage(i, 0, 0, c.width, c.height); done.set(i, c); } v.image = c; v.needsUpdate = true; return; }
     if (v.isNode || v.isMaterial || Array.isArray(v)) for (const k in v) walk(v[k], d + 1); };
   scene.traverse((o) => o.isMesh && o.name !== 'people' /* faces stay sharp */ && walk(o.material, 0)); for (const [i] of done) if (i instanceof HTMLCanvasElement) i.width = i.height = 1; return done.size;
 }

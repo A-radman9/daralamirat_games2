@@ -7,7 +7,7 @@ const AR = '"Segoe UI","SF Arabic","Noto Kufi Arabic",Tahoma,sans-serif', EN = '
 
 /** Painted signs of the whole street: one canvas, two draws (solid boards and cut-out shapes). */
 export class Signs {
-  constructor(w = 4096, h = 2048) { this.c = document.createElement('canvas'); this.c.width = w; this.c.height = h; this.g = this.c.getContext('2d'); this.g.fillStyle = 'rgba(255,255,255,.004)'; this.g.fillRect(0, 0, w, h); this.y = 0; this.rows = []; this.l = [[], []]; this.memo = new Map(); }
+  constructor(w = 4096, h = 2048) { this.c = document.createElement('canvas'); this.c.width = w; this.c.height = h; this.g = this.c.getContext('2d', { willReadFrequently: true }); this.g.fillStyle = 'rgba(255,255,255,.004)'; this.g.fillRect(0, 0, w, h); this.y = 0; this.rows = []; this.l = [[], []]; this.memo = new Map(); }
   cell(key, w, h, draw) { // draw works in a box w x h pixels
     if (this.memo.has(key)) return this.memo.get(key); w = Math.ceil(w); h = Math.ceil(h); let R = this.rows.find((r) => r.h >= h && r.h < h * 1.25 + 6 && r.x + w + 4 <= this.c.width); if (!R) { if (this.y + h > this.c.height) R = this.rows.find((r) => r.h >= h && r.x + w + 4 <= this.c.width); else { this.rows.push(R = { x: 0, y: this.y, h }); this.y += h + 4; } } if (!R) { console.warn('signs: canvas full', key); return this.memo.values().next().value; }
     const g = this.g, x = R.x, y = R.y; g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.translate(x, y); g.textAlign = 'center'; g.textBaseline = 'middle'; draw(g, w, h); g.restore(); R.x += w + 4;

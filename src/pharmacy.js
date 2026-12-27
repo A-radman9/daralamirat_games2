@@ -7,7 +7,7 @@ const W = [.86, .86, .855], LED = [7, 7, 7.1], BLACK = [.02, .02, .022], S2 = 20
 
 /** printed words on the white walls */
 export function pharmWords() {
-  const c = document.createElement('canvas'); c.width = 1024; c.height = 512; const g = c.getContext('2d'), ar = '"Noto Kufi Arabic","SF Arabic","Segoe UI",Tahoma,sans-serif', cell = {}; g.textAlign = 'center'; g.textBaseline = 'middle';
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 512; const g = c.getContext('2d', { willReadFrequently: true }), ar = '"Noto Kufi Arabic","SF Arabic","Segoe UI",Tahoma,sans-serif', cell = {}; g.textAlign = 'center'; g.textBaseline = 'middle';
   const put = (k, x, y, w, h, fn) => { g.save(); g.translate(x, y); fn(w, h); g.restore(); cell[k] = [x / 1024, 1 - (y + h) / 512, w / 1024, h / 512]; }, txt = (s, px, x, y, f = ar, col = '#6d5a96') => { g.fillStyle = col; g.font = `700 ${px}px ${f}`; g.direction = /[a-z]/i.test(s) ? 'ltr' : 'rtl'; g.fillText(s, x, y); };
   put('en', 0, 0, 512, 160, (w, h) => txt('Pharmacy', 104, w / 2, h / 2, 'Arial,sans-serif')); put('ar', 512, 0, 512, 160, (w, h) => txt('صيدلية', 104, w / 2, h / 2 - 6)); put('desk', 0, 160, 512, 352, (w, h) => { txt('صيدلية', 150, w / 2, 120, ar, '#5f55a5'); txt('Pharmacy', 88, w / 2, 278, 'Arial,sans-serif', '#5f55a5'); });
   put('note', 520, 168, 300, 240, (w, h) => { g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.strokeStyle = '#222'; g.lineWidth = 5; g.strokeRect(8, 8, w - 16, h - 16); ['لا يصرف الدواء', 'إلا بوصفة طبية', 'Prescription only'].forEach((s, i) => txt(s, i > 1 ? 24 : 32, w / 2, 62 + i * 58, ar, '#222')); });
